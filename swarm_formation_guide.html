@@ -1,0 +1,556 @@
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:var(--font-sans);color:var(--text-primary);}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);}
+
+.snav{display:flex;gap:3px;margin-bottom:16px;background:var(--surface-1);border-radius:10px;padding:4px;border:0.5px solid var(--border);flex-wrap:wrap;}
+.sb{padding:6px 9px;font-size:11px;font-weight:500;text-align:center;border-radius:7px;cursor:pointer;border:none;background:transparent;color:var(--text-secondary);transition:all .15s;}
+.sb.active{background:var(--surface-2);color:var(--text-primary);border:0.5px solid var(--border-strong);}
+.sb:hover:not(.active){color:var(--text-primary);}
+.panel{display:none;}.panel.active{display:block;}
+
+.lbl{font-size:10px;font-weight:500;letter-spacing:.1em;color:var(--text-secondary);text-transform:uppercase;margin-bottom:8px;}
+.card{background:var(--surface-2);border:0.5px solid var(--border);border-radius:12px;padding:14px 16px;margin-bottom:12px;}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;}
+.code{background:var(--surface-1);border:0.5px solid var(--border);border-radius:8px;padding:12px 14px;font-family:var(--font-mono);font-size:11px;line-height:1.75;color:var(--text-secondary);overflow-x:auto;margin-bottom:10px;white-space:pre;}
+.kw{color:#7c3aed;}.fn{color:#0ea5e9;}.st{color:#10b981;}.cm{color:var(--text-muted);}.num{color:#f59e0b;}.tg{color:#d85a30;}
+.ic{font-family:var(--font-mono);font-size:11px;background:var(--surface-1);padding:1px 6px;border-radius:4px;border:0.5px solid var(--border);white-space:nowrap;}
+.step-list{display:flex;flex-direction:column;gap:8px;}
+.step{display:flex;gap:10px;align-items:flex-start;}
+.sn{font-size:11px;font-weight:500;color:var(--text-muted);min-width:20px;margin-top:2px;}
+.sbo{flex:1;}
+.st2{font-size:13px;font-weight:500;margin-bottom:3px;}
+.sd{font-size:12px;color:var(--text-secondary);line-height:1.5;}
+.warn{background:var(--bg-warning);border:0.5px solid var(--border-warning);border-radius:8px;padding:9px 12px;font-size:12px;color:var(--text-warning);margin-bottom:10px;display:flex;gap:8px;align-items:flex-start;}
+.ok{background:var(--bg-success);border:0.5px solid var(--border-success);border-radius:8px;padding:9px 12px;font-size:12px;color:var(--text-success);margin-bottom:10px;display:flex;gap:8px;align-items:flex-start;}
+.info{background:var(--bg-accent);border:0.5px solid var(--border-accent);border-radius:8px;padding:9px 12px;font-size:12px;color:var(--text-accent);margin-bottom:10px;display:flex;gap:8px;align-items:flex-start;}
+.fhdr{display:flex;align-items:center;gap:8px;margin-bottom:6px;}
+.fname{font-size:11px;font-family:var(--font-mono);color:var(--text-secondary);background:var(--surface-1);padding:3px 9px;border-radius:5px;border:0.5px solid var(--border);}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px;}
+.met{background:var(--surface-1);border-radius:8px;padding:10px;text-align:center;}
+.mv{font-size:16px;font-weight:500;margin-bottom:2px;}
+.ml{font-size:10px;color:var(--text-secondary);}
+.done-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px;}
+.di{display:flex;gap:6px;font-size:12px;align-items:flex-start;}
+.dc{color:var(--text-success);flex-shrink:0;}
+.drone-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px;}
+.dcard{border-radius:8px;padding:10px;text-align:center;border:0.5px solid;}
+.dn{font-size:13px;font-weight:500;margin-bottom:2px;}
+.dr{font-size:10px;}
+.param-row{display:flex;justify-content:space-between;align-items:baseline;padding:5px 0;border-bottom:0.5px solid var(--border);font-size:12px;}
+.param-row:last-child{border-bottom:none;}
+.pkey{font-family:var(--font-mono);font-size:11px;color:var(--text-primary);}
+.pval{font-family:var(--font-mono);font-size:11px;color:#0ea5e9;}
+</style>
+
+<h2 class="sr-only">Complete implementation guide: 3-drone swarm formation flight using Gazebo, ROS2, multi-instance PX4 SITL, and a leader-follower formation controller</h2>
+
+<div class="snav">
+  <button class="sb active" onclick="sw('arch')">1. Architecture</button>
+  <button class="sb" onclick="sw('sitl')">2. Multi-SITL setup</button>
+  <button class="sb" onclick="sw('spawn')">3. Gazebo spawn</button>
+  <button class="sb" onclick="sw('formation')">4. Formation controller</button>
+  <button class="sb" onclick="sw('switch')">5. Leader switch</button>
+  <button class="sb" onclick="sw('launch')">6. Launch + run</button>
+  <button class="sb" onclick="sw('rviz')">7. RViz + eval</button>
+</div>
+
+<!-- ═══ 1. ARCHITECTURE ═══ -->
+<div id="p-arch" class="panel active">
+  <div class="metrics">
+    <div class="met"><div class="mv" style="color:#7c3aed;">3</div><div class="ml">PX4 instances</div></div>
+    <div class="met"><div class="mv" style="color:#0ea5e9;">UDP 14540+</div><div class="ml">Port scheme</div></div>
+    <div class="met"><div class="mv" style="color:#10b981;">V-formation</div><div class="ml">Pattern</div></div>
+    <div class="met"><div class="mv" style="color:#f59e0b;">±0.5m</div><div class="ml">Hold target</div></div>
+  </div>
+
+  <div class="lbl">Drone roles</div>
+  <div class="drone-row">
+    <div class="dcard" style="border-color:#7c3aed;background:#eeedfe;">
+      <div class="dn" style="color:#3c3489;">uav0 — leader</div>
+      <div class="dr" style="color:#534ab7;">Flies the mission path. Followers track it.</div>
+    </div>
+    <div class="dcard" style="border-color:#0ea5e9;background:#e6f1fb;">
+      <div class="dn" style="color:#0c447c;">uav1 — left wing</div>
+      <div class="dr" style="color:#185fa5;">-3m back, -2.5m left of leader</div>
+    </div>
+    <div class="dcard" style="border-color:#10b981;background:#e1f5ee;">
+      <div class="dn" style="color:#085041;">uav2 — right wing</div>
+      <div class="dr" style="color:#0f6e56;">-3m back, +2.5m right of leader</div>
+    </div>
+  </div>
+
+  <div class="lbl">Full system architecture</div>
+  <div class="card" style="margin-bottom:12px;">
+    <div class="step-list">
+      <div class="step"><span class="sn">L1</span><div class="sbo"><div class="sd"><b style="font-weight:500;">3× PX4 SITL processes</b> — each a separate firmware instance with its own EKF, controller, and UDP ports</div></div></div>
+      <div class="step"><span class="sn">L2</span><div class="sbo"><div class="sd"><b style="font-weight:500;">3× Micro XRCE-DDS agents</b> — one bridge per drone, each on a different port, publishing to namespaced ROS2 topics</div></div></div>
+      <div class="step"><span class="sn">L3</span><div class="sbo"><div class="sd"><b style="font-weight:500;">1× Gazebo world</b> — all 3 drone models spawned at different starting positions in the same simulation</div></div></div>
+      <div class="step"><span class="sn">L4</span><div class="sbo"><div class="sd"><b style="font-weight:500;">1× formation_controller node</b> — subscribes to leader pose, publishes computed setpoints to both followers</div></div></div>
+    </div>
+  </div>
+
+  <div class="info"><span>ℹ</span><span>The hard part of multi-drone simulation isn't the formation math — it's getting 3 independent PX4 firmware instances to coexist without port collisions. Get the instance + namespace setup right first; the controller logic is the easy 20%.</span></div>
+</div>
+
+<!-- ═══ 2. MULTI-SITL SETUP ═══ -->
+<div id="p-sitl" class="panel">
+  <div class="lbl">Port allocation per instance</div>
+  <div class="card" style="margin-bottom:12px;">
+    <div class="param-row"><span class="pkey">uav0 — instance 0</span><span class="pval">MAVLink UDP 14540 · XRCE 8888</span></div>
+    <div class="param-row"><span class="pkey">uav1 — instance 1</span><span class="pval">MAVLink UDP 14541 · XRCE 8889</span></div>
+    <div class="param-row"><span class="pkey">uav2 — instance 2</span><span class="pval">MAVLink UDP 14542 · XRCE 8890</span></div>
+  </div>
+
+  <div class="lbl">Launch 3 PX4 SITL instances — no Gazebo model spawn yet</div>
+  <div class="fhdr"><span class="fname">scripts/start_multi_sitl.sh</span></div>
+  <div class="code"><span class="cm">#!/bin/bash
+# Launches 3 PX4 SITL instances without their own Gazebo windows —
+# they'll attach to a single shared Gazebo instance started separately.</span>
+
+<span class="kw">cd</span> ~/PX4-Autopilot
+
+<span class="cm"># Instance 0 — leader (uav0)</span>
+PX4_SYS_AUTOSTART=4001 \
+PX4_SIM_MODEL=iris \
+PX4_GZ_MODEL_NAME=uav0 \
+./build/px4_sitl_default/bin/px4 \
+  -i 0 -d \
+  &gt; ~/swarm_logs/uav0.log 2&gt;&amp;1 &amp;
+
+<span class="kw">sleep</span> 2
+
+<span class="cm"># Instance 1 — left wing (uav1)</span>
+PX4_SYS_AUTOSTART=4001 \
+PX4_SIM_MODEL=iris \
+PX4_GZ_MODEL_NAME=uav1 \
+./build/px4_sitl_default/bin/px4 \
+  -i 1 -d \
+  &gt; ~/swarm_logs/uav1.log 2&gt;&amp;1 &amp;
+
+<span class="kw">sleep</span> 2
+
+<span class="cm"># Instance 2 — right wing (uav2)</span>
+PX4_SYS_AUTOSTART=4001 \
+PX4_SIM_MODEL=iris \
+PX4_GZ_MODEL_NAME=uav2 \
+./build/px4_sitl_default/bin/px4 \
+  -i 2 -d \
+  &gt; ~/swarm_logs/uav2.log 2&gt;&amp;1 &amp;
+
+<span class="kw">echo</span> <span class="st">"3 PX4 SITL instances launched. Logs in ~/swarm_logs/"</span>
+<span class="kw">echo</span> <span class="st">"Check: tail -f ~/swarm_logs/uav0.log"</span></div>
+
+  <div class="warn"><span>⚠</span><span>The <span class="ic">-i N</span> flag is what offsets all ports automatically — instance 1 uses MAVLink port 14541, instance 2 uses 14542, and so on. Never hand-edit ports; let <span class="ic">-i</span> handle it or you'll get silent port collisions.</span></div>
+
+  <div class="lbl">3 Micro XRCE-DDS agents — one per instance</div>
+  <div class="fhdr"><span class="fname">scripts/start_xrce_agents.sh</span></div>
+  <div class="code"><span class="cm">#!/bin/bash
+# Each PX4 instance needs its own DDS bridge on a unique port.
+# PX4 instance N connects its XRCE client to port 8888+N by default.</span>
+
+MicroXRCEAgent udp4 -p 8888 &gt; ~/swarm_logs/xrce0.log 2&gt;&amp;1 &amp;
+MicroXRCEAgent udp4 -p 8889 &gt; ~/swarm_logs/xrce1.log 2&gt;&amp;1 &amp;
+MicroXRCEAgent udp4 -p 8890 &gt; ~/swarm_logs/xrce2.log 2&gt;&amp;1 &amp;
+
+<span class="kw">echo</span> <span class="st">"3 XRCE agents running on ports 8888, 8889, 8890"</span></div>
+
+  <div class="lbl">Verify each instance is alive and namespaced correctly</div>
+  <div class="code"><span class="cm"># Check ROS2 sees all 3 sets of namespaced topics</span>
+ros2 topic list | grep fmu
+
+<span class="cm"># Expected output (abbreviated):</span>
+<span class="cm"># /px4_0/fmu/out/vehicle_local_position</span>
+<span class="cm"># /px4_1/fmu/out/vehicle_local_position</span>
+<span class="cm"># /px4_2/fmu/out/vehicle_local_position</span>
+
+<span class="cm"># Confirm each is publishing data</span>
+ros2 topic hz /px4_0/fmu/out/vehicle_local_position
+ros2 topic hz /px4_1/fmu/out/vehicle_local_position
+ros2 topic hz /px4_2/fmu/out/vehicle_local_position</div>
+
+  <div class="ok"><span>✓</span><span>By default px4_ros_com namespaces topics as <span class="ic">/px4_N/fmu/...</span> where N is the instance number. We'll remap these to friendlier <span class="ic">/uav0</span>, <span class="ic">/uav1</span>, <span class="ic">/uav2</span> namespaces in the launch file.</span></div>
+</div>
+
+<!-- ═══ 3. GAZEBO SPAWN ═══ -->
+<div id="p-spawn" class="panel">
+  <div class="lbl">Spawn all 3 drones in one shared Gazebo world</div>
+  <div class="fhdr"><span class="fname">worlds/swarm_world.world — spawn positions</span></div>
+  <div class="code"><span class="tg">&lt;world</span> name=<span class="st">"swarm_world"</span><span class="tg">&gt;</span>
+  <span class="tg">&lt;include&gt;&lt;uri&gt;</span>model://sun<span class="tg">&lt;/uri&gt;&lt;/include&gt;</span>
+  <span class="tg">&lt;include&gt;&lt;uri&gt;</span>model://ground_plane<span class="tg">&lt;/uri&gt;&lt;/include&gt;</span>
+
+  <span class="cm">&lt;!-- uav0 — leader, spawns at origin --&gt;</span>
+  <span class="tg">&lt;include&gt;</span>
+    <span class="tg">&lt;uri&gt;</span>model://iris<span class="tg">&lt;/uri&gt;</span>
+    <span class="tg">&lt;name&gt;</span>uav0<span class="tg">&lt;/name&gt;</span>
+    <span class="tg">&lt;pose&gt;</span>0 0 0.5 0 0 0<span class="tg">&lt;/pose&gt;</span>
+  <span class="tg">&lt;/include&gt;</span>
+
+  <span class="cm">&lt;!-- uav1 — left wing, spawns 3m behind, 2.5m left --&gt;</span>
+  <span class="tg">&lt;include&gt;</span>
+    <span class="tg">&lt;uri&gt;</span>model://iris<span class="tg">&lt;/uri&gt;</span>
+    <span class="tg">&lt;name&gt;</span>uav1<span class="tg">&lt;/name&gt;</span>
+    <span class="tg">&lt;pose&gt;</span>-3 -2.5 0.5 0 0 0<span class="tg">&lt;/pose&gt;</span>
+  <span class="tg">&lt;/include&gt;</span>
+
+  <span class="cm">&lt;!-- uav2 — right wing, spawns 3m behind, 2.5m right --&gt;</span>
+  <span class="tg">&lt;include&gt;</span>
+    <span class="tg">&lt;uri&gt;</span>model://iris<span class="tg">&lt;/uri&gt;</span>
+    <span class="tg">&lt;name&gt;</span>uav2<span class="tg">&lt;/name&gt;</span>
+    <span class="tg">&lt;pose&gt;</span>-3 2.5 0.5 0 0 0<span class="tg">&lt;/pose&gt;</span>
+  <span class="tg">&lt;/include&gt;</span>
+<span class="tg">&lt;/world&gt;</span></div>
+
+  <div class="info"><span>ℹ</span><span>Spawning the followers already roughly in formation (rather than stacked at the origin) avoids a chaotic scramble at takeoff — they only need to make small corrections once airborne, which looks far cleaner on camera.</span></div>
+
+  <div class="lbl">Why model name must match PX4_GZ_MODEL_NAME</div>
+  <div class="card">
+    <div class="step-list">
+      <div class="step"><span class="sn">1</span><div class="sbo"><div class="sd">Gazebo Classic links each PX4 instance to its physics model purely by string match — <span class="ic">PX4_GZ_MODEL_NAME=uav1</span> in the SITL launch must equal <span class="ic">&lt;name&gt;uav1&lt;/name&gt;</span> in the world file.</div></div></div>
+      <div class="step"><span class="sn">2</span><div class="sbo"><div class="sd">A mismatch here is the most common multi-drone bug — all 3 PX4 instances silently control the same (usually the first) model, while the others sit motionless.</div></div></div>
+      <div class="step"><span class="sn">3</span><div class="sbo"><div class="sd">Verify with <span class="ic">gz topic -l | grep cmd_vel</span> — you should see 3 distinct command topics, one per model name.</div></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ 4. FORMATION CONTROLLER ═══ -->
+<div id="p-formation" class="panel">
+  <div class="lbl">formation_controller.py — full implementation</div>
+  <div class="fhdr"><span class="fname">swarm_formation/formation_controller.py</span></div>
+  <div class="code"><span class="kw">import</span> rclpy
+<span class="kw">from</span> rclpy.node <span class="kw">import</span> Node
+<span class="kw">from</span> px4_msgs.msg <span class="kw">import</span> (VehicleLocalPosition, VehicleAttitude,
+                           TrajectorySetpoint, OffboardControlMode)
+<span class="kw">import</span> numpy <span class="kw">as</span> np
+
+<span class="cm"># V-formation offsets relative to leader, in LEADER'S BODY FRAME
+# x = forward(+)/back(-), y = right(+)/left(-), z = down(+)/up(-)</span>
+FORMATION_OFFSETS = {
+    <span class="st">'uav1'</span>: np.<span class="fn">array</span>([-<span class="num">3.0</span>, -<span class="num">2.5</span>, <span class="num">0.0</span>]),  <span class="cm"># left wing</span>
+    <span class="st">'uav2'</span>: np.<span class="fn">array</span>([-<span class="num">3.0</span>,  <span class="num">2.5</span>, <span class="num">0.0</span>]),  <span class="cm"># right wing</span>
+}
+
+<span class="kw">def</span> <span class="fn">quat_to_yaw</span>(q):
+    <span class="st">"""Extract yaw from PX4 quaternion [w,x,y,z]."""</span>
+    w,x,y,z = q
+    siny_cosp = <span class="num">2</span> * (w*z + x*y)
+    cosy_cosp = <span class="num">1</span> - <span class="num">2</span> * (y*y + z*z)
+    <span class="kw">return</span> np.<span class="fn">arctan2</span>(siny_cosp, cosy_cosp)
+
+<span class="kw">class</span> <span class="fn">FormationController</span>(Node):
+    <span class="kw">def</span> <span class="fn">__init__</span>(self):
+        <span class="fn">super()</span>.<span class="fn">__init__</span>(<span class="st">'formation_controller'</span>)
+
+        self.leader_ns = <span class="st">'uav0'</span>   <span class="cm"># can be re-pointed at runtime</span>
+        self.leader_pos = <span class="kw">None</span>
+        self.leader_yaw = <span class="num">0.0</span>
+
+        <span class="cm"># Subscribe to whichever drone is currently leader</span>
+        self.<span class="fn">_subscribe_to_leader</span>(self.leader_ns)
+
+        <span class="cm"># Publishers for both followers' setpoints</span>
+        self.setpoint_pubs = {}
+        self.offboard_pubs = {}
+        <span class="kw">for</span> ns <span class="kw">in</span> FORMATION_OFFSETS:
+            self.setpoint_pubs[ns] = self.<span class="fn">create_publisher</span>(
+                TrajectorySetpoint, <span class="st">f'/{ns}/fmu/in/trajectory_setpoint'</span>, <span class="num">10</span>)
+            self.offboard_pubs[ns] = self.<span class="fn">create_publisher</span>(
+                OffboardControlMode, <span class="st">f'/{ns}/fmu/in/offboard_control_mode'</span>, <span class="num">10</span>)
+
+        <span class="cm"># 20Hz control loop</span>
+        self.<span class="fn">create_timer</span>(<span class="num">0.05</span>, self.<span class="fn">control_loop</span>)
+        self.<span class="fn">get_logger</span>().<span class="fn">info</span>(<span class="st">f'Formation controller ready. Leader: {self.leader_ns}'</span>)
+
+    <span class="kw">def</span> <span class="fn">_subscribe_to_leader</span>(self, ns):
+        self.<span class="fn">create_subscription</span>(
+            VehicleLocalPosition, <span class="st">f'/{ns}/fmu/out/vehicle_local_position'</span>,
+            self.<span class="fn">leader_pos_cb</span>, <span class="num">10</span>)
+        self.<span class="fn">create_subscription</span>(
+            VehicleAttitude, <span class="st">f'/{ns}/fmu/out/vehicle_attitude'</span>,
+            self.<span class="fn">leader_att_cb</span>, <span class="num">10</span>)
+
+    <span class="kw">def</span> <span class="fn">leader_pos_cb</span>(self, msg):
+        self.leader_pos = np.<span class="fn">array</span>([msg.x, msg.y, msg.z])
+
+    <span class="kw">def</span> <span class="fn">leader_att_cb</span>(self, msg):
+        self.leader_yaw = <span class="fn">quat_to_yaw</span>(msg.q)
+
+    <span class="kw">def</span> <span class="fn">control_loop</span>(self):
+        <span class="kw">if</span> self.leader_pos <span class="kw">is None</span>:
+            <span class="kw">return</span>
+
+        <span class="kw">for</span> ns, offset_body <span class="kw">in</span> FORMATION_OFFSETS.items():
+            <span class="cm"># Rotate body-frame offset into world frame using leader yaw</span>
+            yaw = self.leader_yaw
+            R = np.<span class="fn">array</span>([
+                [np.<span class="fn">cos</span>(yaw), -np.<span class="fn">sin</span>(yaw), <span class="num">0</span>],
+                [np.<span class="fn">sin</span>(yaw),  np.<span class="fn">cos</span>(yaw), <span class="num">0</span>],
+                [<span class="num">0</span>,            <span class="num">0</span>,           <span class="num">1</span>]
+            ])
+            offset_world = R @ offset_body
+            target = self.leader_pos + offset_world
+
+            <span class="cm"># Publish OFFBOARD heartbeat (required every cycle)</span>
+            mode_msg = <span class="fn">OffboardControlMode</span>()
+            mode_msg.position = <span class="kw">True</span>
+            self.offboard_pubs[ns].<span class="fn">publish</span>(mode_msg)
+
+            <span class="cm"># Publish position setpoint for this follower</span>
+            sp = <span class="fn">TrajectorySetpoint</span>()
+            sp.position = [float(target[<span class="num">0</span>]),
+                            float(target[<span class="num">1</span>]),
+                            float(target[<span class="num">2</span>])]
+            sp.yaw = yaw  <span class="cm"># match leader heading</span>
+            self.setpoint_pubs[ns].<span class="fn">publish</span>(sp)
+
+<span class="kw">def</span> <span class="fn">main</span>():
+    rclpy.<span class="fn">init</span>()
+    node = <span class="fn">FormationController</span>()
+    rclpy.<span class="fn">spin</span>(node)
+
+<span class="kw">if</span> __name__ == <span class="st">'__main__'</span>:
+    <span class="fn">main</span>()</div>
+
+  <div class="warn"><span>⚠</span><span>The rotation matrix <span class="ic">R @ offset_body</span> is what makes the formation hold through turns. Without it, followers maintain a fixed world-frame offset and the V-shape collapses or inverts every time the leader changes heading.</span></div>
+</div>
+
+<!-- ═══ 5. LEADER SWITCH ═══ -->
+<div id="p-switch" class="panel">
+  <div class="lbl">Dynamic leader reassignment — uav1 takes over mid-flight</div>
+  <div class="fhdr"><span class="fname">Add to formation_controller.py — leader switching via ROS2 service</span></div>
+  <div class="code"><span class="kw">from</span> std_srvs.srv <span class="kw">import</span> SetBool
+<span class="kw">from</span> example_interfaces.srv <span class="kw">import</span> SetParameters  <span class="cm"># or define custom srv</span>
+
+<span class="cm"># Add to FormationController.__init__:</span>
+self.<span class="fn">create_service</span>(
+    SetBool, <span class="st">'/formation/switch_leader'</span>,
+    self.<span class="fn">switch_leader_cb</span>)
+
+<span class="cm"># New method on FormationController:</span>
+<span class="kw">def</span> <span class="fn">switch_leader_cb</span>(self, request, response):
+    <span class="st">"""
+    request.data: True → uav1 becomes leader
+                  False → revert to uav0 as leader
+    """</span>
+    old_leader = self.leader_ns
+    new_leader = <span class="st">'uav1'</span> <span class="kw">if</span> request.data <span class="kw">else</span> <span class="st">'uav0'</span>
+
+    <span class="kw">if</span> new_leader == old_leader:
+        response.success = <span class="kw">False</span>
+        response.message = <span class="st">f'{new_leader} already leader'</span>
+        <span class="kw">return</span> response
+
+    <span class="cm"># Rebuild formation offsets — old leader becomes a follower</span>
+    <span class="kw">global</span> FORMATION_OFFSETS
+    FORMATION_OFFSETS = {
+        old_leader: np.<span class="fn">array</span>([-<span class="num">3.0</span>, -<span class="num">2.5</span>, <span class="num">0.0</span>]),
+        <span class="st">'uav2'</span>: np.<span class="fn">array</span>([-<span class="num">3.0</span>,  <span class="num">2.5</span>, <span class="num">0.0</span>]),
+    }
+    <span class="cm"># Remove the new leader from the followers dict</span>
+    <span class="kw">if</span> new_leader <span class="kw">in</span> FORMATION_OFFSETS:
+        <span class="kw">del</span> FORMATION_OFFSETS[new_leader]
+
+    self.leader_ns = new_leader
+    self.<span class="fn">_subscribe_to_leader</span>(new_leader)
+    self.leader_pos = <span class="kw">None</span>  <span class="cm"># wait for fresh data from new leader</span>
+
+    self.<span class="fn">get_logger</span>().<span class="fn">info</span>(
+        <span class="st">f'Leader switched: {old_leader} → {new_leader}'</span>)
+    response.success = <span class="kw">True</span>
+    response.message = <span class="st">f'New leader: {new_leader}'</span>
+    <span class="kw">return</span> response</div>
+
+  <div class="lbl">Trigger the switch live during a demo</div>
+  <div class="code"><span class="cm"># From a terminal during the flight — uav1 becomes new leader</span>
+ros2 service call /formation/switch_leader std_srvs/srv/SetBool \
+  <span class="st">"{data: true}"</span>
+
+<span class="cm"># Revert back to uav0 as leader</span>
+ros2 service call /formation/switch_leader std_srvs/srv/SetBool \
+  <span class="st">"{data: false}"</span></div>
+
+  <div class="ok"><span>✓</span><span>For your presentation demo: call this service live while narrating. The formation will visibly re-shuffle as uav1 becomes the new front-of-V and uav0 smoothly slots into the wing position — this is the single most memorable moment in the whole swarm demo.</span></div>
+</div>
+
+<!-- ═══ 6. LAUNCH + RUN ═══ -->
+<div id="p-launch" class="panel">
+  <div class="lbl">swarm_sim.launch.py — full multi-drone launch</div>
+  <div class="fhdr"><span class="fname">launch/swarm_sim.launch.py</span></div>
+  <div class="code"><span class="kw">from</span> launch <span class="kw">import</span> LaunchDescription
+<span class="kw">from</span> launch.actions <span class="kw">import</span> ExecuteProcess, TimerAction
+<span class="kw">from</span> launch_ros.actions <span class="kw">import</span> Node
+<span class="kw">from</span> ament_index_python.packages <span class="kw">import</span> get_package_share_directory
+<span class="kw">import</span> os
+
+<span class="kw">def</span> <span class="fn">generate_launch_description</span>():
+    pkg = get_package_share_directory(<span class="st">'swarm_formation'</span>)
+    world = os.path.<span class="fn">join</span>(pkg, <span class="st">'worlds'</span>, <span class="st">'swarm_world.world'</span>)
+
+    <span class="kw">return</span> <span class="fn">LaunchDescription</span>([
+
+        <span class="cm"># 1. Single shared Gazebo with all 3 drone models</span>
+        <span class="fn">ExecuteProcess</span>(cmd=[<span class="st">'gazebo'</span>, <span class="st">'--verbose'</span>, world],
+                       output=<span class="st">'screen'</span>),
+
+        <span class="cm"># 2. 3 XRCE agents (one per drone instance)</span>
+        <span class="fn">ExecuteProcess</span>(cmd=[<span class="st">'MicroXRCEAgent'</span>,<span class="st">'udp4'</span>,<span class="st">'-p'</span>,<span class="st">'8888'</span>]),
+        <span class="fn">ExecuteProcess</span>(cmd=[<span class="st">'MicroXRCEAgent'</span>,<span class="st">'udp4'</span>,<span class="st">'-p'</span>,<span class="st">'8889'</span>]),
+        <span class="fn">ExecuteProcess</span>(cmd=[<span class="st">'MicroXRCEAgent'</span>,<span class="st">'udp4'</span>,<span class="st">'-p'</span>,<span class="st">'8890'</span>]),
+
+        <span class="cm"># 3. 3 PX4 SITL instances — namespaced via remap launch arg</span>
+        <span class="fn">TimerAction</span>(period=<span class="num">4.0</span>, actions=[
+            <span class="fn">ExecuteProcess</span>(cmd=[<span class="st">'bash'</span>,<span class="st">'-c'</span>,
+                <span class="st">'cd ~/PX4-Autopilot &amp;&amp; '</span>
+                <span class="st">'PX4_GZ_MODEL_NAME=uav0 ./build/px4_sitl_default/bin/px4 -i 0'</span>]),
+            <span class="fn">ExecuteProcess</span>(cmd=[<span class="st">'bash'</span>,<span class="st">'-c'</span>,
+                <span class="st">'cd ~/PX4-Autopilot &amp;&amp; '</span>
+                <span class="st">'PX4_GZ_MODEL_NAME=uav1 ./build/px4_sitl_default/bin/px4 -i 1'</span>]),
+            <span class="fn">ExecuteProcess</span>(cmd=[<span class="st">'bash'</span>,<span class="st">'-c'</span>,
+                <span class="st">'cd ~/PX4-Autopilot &amp;&amp; '</span>
+                <span class="st">'PX4_GZ_MODEL_NAME=uav2 ./build/px4_sitl_default/bin/px4 -i 2'</span>]),
+        ]),
+
+        <span class="cm"># 4. Topic namespace remapper — /px4_0/... → /uav0/...</span>
+        <span class="fn">TimerAction</span>(period=<span class="num">6.0</span>, actions=[
+            <span class="fn">Node</span>(package=<span class="st">'swarm_formation'</span>,
+                 executable=<span class="st">'topic_remapper'</span>,
+                 output=<span class="st">'screen'</span>)
+        ]),
+
+        <span class="cm"># 5. Formation controller</span>
+        <span class="fn">TimerAction</span>(period=<span class="num">7.0</span>, actions=[
+            <span class="fn">Node</span>(package=<span class="st">'swarm_formation'</span>,
+                 executable=<span class="st">'formation_controller'</span>,
+                 output=<span class="st">'screen'</span>)
+        ]),
+
+        <span class="cm"># 6. RViz with multi-trajectory display</span>
+        <span class="fn">TimerAction</span>(period=<span class="num">7.0</span>, actions=[
+            <span class="fn">Node</span>(package=<span class="st">'rviz2'</span>, executable=<span class="st">'rviz2'</span>)
+        ]),
+    ])</div>
+
+  <div class="lbl">Full run sequence</div>
+  <div class="code"><span class="cm"># Terminal 1: full swarm stack (Gazebo + 3 SITL + bridges + controller)</span>
+ros2 launch swarm_formation swarm_sim.launch.py
+
+<span class="cm"># Terminal 2: arm and takeoff all 3 drones via PyMAVLink</span>
+python3 ~/swarm_ws/src/swarm_formation/scripts/swarm_takeoff.py
+
+<span class="cm"># Terminal 3: leader flies a square circuit</span>
+python3 ~/swarm_ws/src/swarm_formation/scripts/leader_mission.py
+
+<span class="cm"># Terminal 4 (mid-flight): trigger leader switch demo</span>
+ros2 service call /formation/switch_leader std_srvs/srv/SetBool \
+  <span class="st">"{data: true}"</span></div>
+
+  <div class="lbl">swarm_takeoff.py — arm and takeoff all 3 simultaneously</div>
+  <div class="code"><span class="kw">from</span> pymavlink <span class="kw">import</span> mavutil
+<span class="kw">import</span> time, threading
+
+<span class="kw">def</span> <span class="fn">arm_and_takeoff</span>(port, altitude):
+    mav = mavutil.<span class="fn">mavlink_connection</span>(<span class="st">f'udp:127.0.0.1:{port}'</span>)
+    mav.<span class="fn">wait_heartbeat</span>()
+    mav.mav.<span class="fn">command_long_send</span>(mav.target_system, mav.target_component,
+        mavutil.mavlink.MAV_CMD_COMPONENT_ARM_DISARM, <span class="num">0</span>,<span class="num">1</span>,<span class="num">0</span>,<span class="num">0</span>,<span class="num">0</span>,<span class="num">0</span>,<span class="num">0</span>,<span class="num">0</span>)
+    time.<span class="fn">sleep</span>(<span class="num">1</span>)
+    mav.mav.<span class="fn">command_long_send</span>(mav.target_system, mav.target_component,
+        mavutil.mavlink.MAV_CMD_NAV_TAKEOFF, <span class="num">0</span>,<span class="num">0</span>,<span class="num">0</span>,<span class="num">0</span>,<span class="num">0</span>,<span class="num">0</span>,<span class="num">0</span>, altitude)
+    <span class="fn">print</span>(<span class="st">f'Port {port}: taking off to {altitude}m'</span>)
+
+<span class="cm"># Stagger takeoff slightly to avoid rotor wash collisions</span>
+ports = [<span class="num">14540</span>, <span class="num">14541</span>, <span class="num">14542</span>]
+threads = []
+<span class="kw">for</span> i, p <span class="kw">in</span> <span class="fn">enumerate</span>(ports):
+    t = threading.<span class="fn">Thread</span>(target=arm_and_takeoff, args=(p, <span class="num">10.0</span>))
+    threads.<span class="fn">append</span>(t)
+    t.<span class="fn">start</span>()
+    time.<span class="fn">sleep</span>(<span class="num">0.5</span>)  <span class="cm"># stagger by 500ms</span>
+
+<span class="kw">for</span> t <span class="kw">in</span> threads:
+    t.<span class="fn">join</span>()
+<span class="fn">print</span>(<span class="st">'All 3 drones airborne'</span>)</div>
+</div>
+
+<!-- ═══ 7. RVIZ + EVAL ═══ -->
+<div id="p-rviz" class="panel">
+  <div class="lbl">RViz config — visualize all 3 trajectories simultaneously</div>
+  <div class="code"><span class="cm"># Add 3 separate Odometry/Path displays, one per drone:</span>
+
+Display 1: Path
+  Topic: /uav0/path     <span class="cm"># leader — color: purple</span>
+Display 2: Path
+  Topic: /uav1/path     <span class="cm"># left wing — color: blue</span>
+Display 3: Path
+  Topic: /uav2/path     <span class="cm"># right wing — color: teal</span>
+
+<span class="cm"># Fixed Frame: map (or world if using Gazebo's default frame)
+# Each drone needs its own path publisher node converting
+# /uavN/fmu/out/vehicle_local_position → nav_msgs/Path</span></div>
+
+  <div class="fhdr"><span class="fname">path_publisher.py — one instance per drone via launch args</span></div>
+  <div class="code"><span class="kw">from</span> rclpy.node <span class="kw">import</span> Node
+<span class="kw">from</span> nav_msgs.msg <span class="kw">import</span> Path
+<span class="kw">from</span> geometry_msgs.msg <span class="kw">import</span> PoseStamped
+<span class="kw">from</span> px4_msgs.msg <span class="kw">import</span> VehicleLocalPosition
+
+<span class="kw">class</span> <span class="fn">PathPublisher</span>(Node):
+    <span class="kw">def</span> <span class="fn">__init__</span>(self, ns):
+        <span class="fn">super()</span>.<span class="fn">__init__</span>(<span class="st">f'{ns}_path_publisher'</span>)
+        self.path = <span class="fn">Path</span>()
+        self.path.header.frame_id = <span class="st">'map'</span>
+        self.pub = self.<span class="fn">create_publisher</span>(Path, <span class="st">f'/{ns}/path'</span>, <span class="num">10</span>)
+        self.<span class="fn">create_subscription</span>(
+            VehicleLocalPosition, <span class="st">f'/{ns}/fmu/out/vehicle_local_position'</span>,
+            self.<span class="fn">pos_cb</span>, <span class="num">10</span>)
+
+    <span class="kw">def</span> <span class="fn">pos_cb</span>(self, msg):
+        pose = <span class="fn">PoseStamped</span>()
+        pose.header.frame_id = <span class="st">'map'</span>
+        pose.pose.position.x = msg.x
+        pose.pose.position.y = msg.y
+        pose.pose.position.z = -msg.z
+        self.path.poses.<span class="fn">append</span>(pose)
+        self.path.poses = self.path.poses[-<span class="num">500</span>:]  <span class="cm"># cap trail length</span>
+        self.pub.<span class="fn">publish</span>(self.path)</div>
+
+  <div class="lbl">Formation hold error evaluation</div>
+  <div class="code"><span class="kw">import</span> numpy <span class="kw">as</span> np
+
+<span class="kw">def</span> <span class="fn">compute_formation_error</span>(leader_pos, follower_pos, expected_offset):
+    <span class="st">"""
+    Returns the deviation (metres) between actual follower
+    position and where it SHOULD be given the leader's pose.
+    """</span>
+    expected_pos = leader_pos + expected_offset
+    error = np.<span class="fn">linalg</span>.<span class="fn">norm</span>(follower_pos - expected_pos)
+    <span class="kw">return</span> error
+
+<span class="cm"># Log this every control cycle, then report:</span>
+<span class="cm">#   mean formation error, max error, % time within ±0.5m tolerance</span></div>
+
+  <div class="lbl">Done criteria for portfolio</div>
+  <div class="card">
+    <div class="done-grid">
+      <div class="di"><span class="dc">✓</span><span>All 3 drones arm and takeoff independently</span></div>
+      <div class="di"><span class="dc">✓</span><span>V-formation visibly holds during leader's square circuit</span></div>
+      <div class="di"><span class="dc">✓</span><span>Formation survives 90° turns without collapsing</span></div>
+      <div class="di"><span class="dc">✓</span><span>Leader switch demonstrated live via ROS2 service call</span></div>
+      <div class="di"><span class="dc">✓</span><span>RViz shows 3 distinctly colored trajectory trails</span></div>
+      <div class="di"><span class="dc">✓</span><span>Mean formation hold error computed and quoted (target &lt;0.5m)</span></div>
+      <div class="di"><span class="dc">✓</span><span>Screen-recorded Gazebo wide shot + RViz trail overlay</span></div>
+      <div class="di"><span class="dc">✓</span><span>README + GIF committed to GitHub</span></div>
+    </div>
+  </div>
+</div>
+
+<script>
+function sw(id){
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.sb').forEach(b=>b.classList.remove('active'));
+  document.getElementById('p-'+id).classList.add('active');
+  event.target.classList.add('active');
+}
+</script>
